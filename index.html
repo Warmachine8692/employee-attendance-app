@@ -1,1 +1,198 @@
 
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Employee Attendance Management</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#f3f5f9;color:#243047}
+header{background:#172b4d;color:white;padding:22px}
+header h2{margin:0 0 6px}
+header p{margin:0;color:#cbd5e1;font-size:13px}
+main{max-width:1100px;margin:auto;padding:18px}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.card,.panel{background:white;padding:18px;border-radius:12px;margin-bottom:15px;box-shadow:0 2px 9px #172b4d0c}
+.card small{color:#64748b}
+.card h2{margin:10px 0 0;font-size:27px}
+.blue{color:#2563eb}.green{color:#15803d}.red{color:#dc2626}.orange{color:#c27612}
+h3{margin-top:0}
+input,select,button{font:inherit;padding:11px;border:1px solid #d5dce7;border-radius:7px;width:100%;margin:5px 0}
+button{background:#2457a6;color:white;border:0;cursor:pointer;font-weight:bold}
+button:hover{opacity:.9}
+button.secondary{background:#64748b}
+button.danger{background:#dc2626}
+.formgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+.actions button{width:auto}
+table{width:100%;border-collapse:collapse;min-width:620px}
+th,td{text-align:left;padding:12px 9px;border-bottom:1px solid #e8edf3;font-size:14px}
+th{color:#64748b;background:#f8fafc}
+.tablewrap{overflow-x:auto}
+.status{font-weight:bold}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:15px}
+.tabs button{width:auto;background:#e2e8f0;color:#243047}
+.tabs button.active{background:#2457a6;color:white}
+.note{color:#64748b;font-size:12px}
+@media(max-width:650px){
+.cards{grid-template-columns:repeat(2,1fr)}
+.formgrid{grid-template-columns:1fr}
+main{padding:12px}
+header{padding:18px}
+}
+</style>
+</head>
+<body>
+<header>
+<h2>Employee Attendance</h2>
+<p>Employee Management System | Admin Dashboard</p>
+</header>
+<main>
+<div class="cards">
+<div class="card"><small>Total Employees</small><h2 class="blue" id="total">0</h2></div>
+<div class="card"><small>Present Today</small><h2 class="green" id="present">0</h2></div>
+<div class="card"><small>Absent Today</small><h2 class="red" id="absent">0</h2></div>
+<div class="card"><small>On Leave</small><h2 class="orange" id="leave">0</h2></div>
+</div>
+
+<div class="tabs">
+<button class="active" onclick="showTab('employees',this)">Employees</button>
+<button onclick="showTab('attendance',this)">Attendance</button>
+<button onclick="showTab('reports',this)">Monthly Report</button>
+</div>
+
+<section id="employees" class="panel">
+<h3>Add New Employee</h3>
+<div class="formgrid">
+<input id="empid" placeholder="Employee ID (e.g. APJ001)">
+<input id="name" placeholder="Employee Name">
+<input id="phone" placeholder="Mobile Number">
+<input id="department" placeholder="Department">
+<input id="designation" placeholder="Designation">
+<input id="joining" type="date" title="Joining Date">
+</div>
+<button onclick="addEmployee()">+ Add Employee</button>
+<h3 style="margin-top:25px">Employee List</h3>
+<input id="search" placeholder="Search employee..." oninput="render()">
+<div class="tablewrap"><table>
+<thead><tr><th>ID</th><th>Name</th><th>Mobile</th><th>Department</th><th>Action</th></tr></thead>
+<tbody id="employeeRows"></tbody>
+</table></div>
+</section>
+
+<section id="attendance" class="panel" hidden>
+<h3>Mark Daily Attendance</h3>
+<label>Select Date</label>
+<input type="date" id="attdate">
+<div class="tablewrap"><table>
+<thead><tr><th>Employee</th><th>Attendance Status</th></tr></thead>
+<tbody id="attendanceRows"></tbody>
+</table></div>
+<button onclick="saveAttendance()">Save Attendance</button>
+</section>
+
+<section id="reports" class="panel" hidden>
+<h3>Monthly Attendance Report</h3>
+<input type="month" id="reportmonth">
+<button onclick="report()">Generate Report</button>
+<div class="tablewrap"><table>
+<thead><tr><th>Employee</th><th>Present</th><th>Absent</th><th>Half Day</th><th>Leave</th></tr></thead>
+<tbody id="reportRows"></tbody>
+</table></div>
+<button onclick="exportCSV()">Download CSV Report</button>
+</section>
+<p class="note">Initial demonstration version. Data is stored in this browser only. Online database and secure Admin login will be added in the next stage.</p>
+</main>
+<script>
+const today=new Date().toISOString().slice(0,10);
+document.getElementById('attdate').value=today;
+document.getElementById('reportmonth').value=today.slice(0,7);
+let employees=JSON.parse(localStorage.getItem('employees')||'[]');
+let records=JSON.parse(localStorage.getItem('attendance')||'{}');
+
+function persist(){
+ localStorage.setItem('employees',JSON.stringify(employees));
+ localStorage.setItem('attendance',JSON.stringify(records));
+}
+function showTab(id,btn){
+ document.querySelectorAll('main section').forEach(s=>s.hidden=true);
+ document.getElementById(id).hidden=false;
+ document.querySelectorAll('.tabs button').forEach(b=>b.classList.remove('active'));
+ btn.classList.add('active');
+ if(id==='attendance') renderAttendance();
+ if(id==='reports') report();
+}
+function addEmployee(){
+ let id=empid.value.trim(),n=name.value.trim();
+ if(!id||!n){alert('Enter Employee ID and Name');return}
+ if(employees.some(e=>e.id.toLowerCase()===id.toLowerCase())){alert('Employee ID already exists');return}
+ employees.push({id,name:n,phone:phone.value,department:department.value,designation:designation.value,joining:joining.value});
+ persist();
+ ['empid','name','phone','department','designation','joining'].forEach(x=>document.getElementById(x).value='');
+ render();
+ alert('Employee added successfully');
+}
+function removeEmployee(id){
+ if(!confirm('Delete this employee?'))return;
+ employees=employees.filter(e=>e.id!==id);
+ persist();render();renderAttendance();
+}
+function render(){
+ let q=search.value.toLowerCase();
+ employeeRows.innerHTML=employees.filter(e=>(e.id+' '+e.name+' '+e.department).toLowerCase().includes(q)).map(e=>
+ `<tr><td>${safe(e.id)}</td><td>${safe(e.name)}</td><td>${safe(e.phone)}</td><td>${safe(e.department)}</td><td><button class="danger" onclick="removeEmployee('${safe(e.id)}')">Delete</button></td></tr>`
+ ).join('')||'<tr><td colspan="5">No employees added yet.</td></tr>';
+ let day=records[today]||{};
+ total.textContent=employees.length;
+ present.textContent=employees.filter(e=>day[e.id]==='Present').length;
+ absent.textContent=employees.filter(e=>day[e.id]==='Absent').length;
+ leave.textContent=employees.filter(e=>day[e.id]==='Leave').length;
+}
+function renderAttendance(){
+ let date=attdate.value||today,day=records[date]||{};
+ attendanceRows.innerHTML=employees.map(e=>`<tr><td>${safe(e.name)} (${safe(e.id)})</td><td>
+ <select data-id="${safe(e.id)}">
+ ${['Not Marked','Present','Absent','Half Day','Leave','Weekly Off'].map(s=>`<option ${((day[e.id]||'Not Marked')===s)?'selected':''}>${s}</option>`).join('')}
+ </select></td></tr>`).join('')||'<tr><td colspan="2">Add employees first.</td></tr>';
+}
+function saveAttendance(){
+ let date=attdate.value;
+ if(!date){alert('Select a date');return}
+ records[date]={};
+ document.querySelectorAll('#attendanceRows select').forEach(s=>{
+ if(s.value!=='Not Marked')records[date][s.dataset.id]=s.value;
+ });
+ persist();render();alert('Attendance saved');
+}
+function report(){
+ let month=reportmonth.value;
+ if(!month)return;
+ reportRows.innerHTML=employees.map(e=>{
+ let c={Present:0,Absent:0,'Half Day':0,Leave:0};
+ Object.entries(records).forEach(([d,r])=>{if(d.startsWith(month)&&c[r[e.id]]!==undefined)c[r[e.id]]++});
+ return `<tr><td>${safe(e.name)}</td><td>${c.Present}</td><td>${c.Absent}</td><td>${c['Half Day']}</td><td>${c.Leave}</td></tr>`;
+ }).join('')||'<tr><td colspan="5">No employees found.</td></tr>';
+}
+function exportCSV(){
+ let month=reportmonth.value;
+ let rows=[['Employee ID','Employee Name','Present','Absent','Half Day','Leave']];
+ employees.forEach(e=>{
+ let c={Present:0,Absent:0,'Half Day':0,Leave:0};
+ Object.entries(records).forEach(([d,r])=>{if(d.startsWith(month)&&c[r[e.id]]!==undefined)c[r[e.id]]++});
+ rows.push([e.id,e.name,c.Present,c.Absent,c['Half Day'],c.Leave]);
+ });
+ let csv=rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\n');
+ let a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
+ a.download='attendance-'+month+'.csv';a.click();
+ URL.revokeObjectURL(a.href);
+}
+function safe(v){return String(v||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+attdate.addEventListener('change',renderAttendance);
+reportmonth.addEventListener('change',report);
+render();
+</script>
+</body>
+</html>
+
