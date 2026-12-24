@@ -1,197 +1,424 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Employee Attendance Management</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>APJ Crane Solution Service</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 *{box-sizing:border-box}
-body{margin:0;font-family:Arial,sans-serif;background:#f3f5f9;color:#243047}
-header{background:#172b4d;color:white;padding:22px}
-header h2{margin:0 0 6px}
-header p{margin:0;color:#cbd5e1;font-size:13px}
-main{max-width:1100px;margin:auto;padding:18px}
-.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
-.card,.panel{background:white;padding:18px;border-radius:12px;margin-bottom:15px;box-shadow:0 2px 9px #172b4d0c}
-.card small{color:#64748b}
-.card h2{margin:10px 0 0;font-size:27px}
-.blue{color:#2563eb}.green{color:#15803d}.red{color:#dc2626}.orange{color:#c27612}
-h3{margin-top:0}
-input,select,button{font:inherit;padding:11px;border:1px solid #d5dce7;border-radius:7px;width:100%;margin:5px 0}
-button{background:#2457a6;color:white;border:0;cursor:pointer;font-weight:bold}
-button:hover{opacity:.9}
-button.secondary{background:#64748b}
-button.danger{background:#dc2626}
-.formgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
-.actions{display:flex;gap:8px;flex-wrap:wrap}
-.actions button{width:auto}
-table{width:100%;border-collapse:collapse;min-width:620px}
-th,td{text-align:left;padding:12px 9px;border-bottom:1px solid #e8edf3;font-size:14px}
-th{color:#64748b;background:#f8fafc}
-.tablewrap{overflow-x:auto}
-.status{font-weight:bold}
-.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:15px}
-.tabs button{width:auto;background:#e2e8f0;color:#243047}
-.tabs button.active{background:#2457a6;color:white}
-.note{color:#64748b;font-size:12px}
-@media(max-width:650px){
-.cards{grid-template-columns:repeat(2,1fr)}
-.formgrid{grid-template-columns:1fr}
-main{padding:12px}
-header{padding:18px}
-}
+body{margin:0;background:#f2f5fa;color:#18243a;font-family:Arial,sans-serif}
+header{background:#142c50;color:white;padding:22px}
+header h2{margin:0;font-size:21px}
+header p{margin:7px 0 0;color:#d6e2f4}
+main{max-width:900px;margin:25px auto;padding:15px}
+.card{background:white;padding:20px;border-radius:13px;margin-bottom:16px;box-shadow:0 3px 15px #142c5010}
+h3{margin-top:0;color:#17365f}
+input,button{width:100%;padding:12px;margin:7px 0;border-radius:7px;border:1px solid #ccd5e1;font-size:15px}
+button{background:#174c85;color:white;border:0;font-weight:bold;cursor:pointer}
+button.secondary{background:#e8eef7;color:#17365f}
+button:disabled{opacity:.6}
+.small{font-size:13px;color:#64748b}
+.hidden{display:none}
+#message{padding:12px;border-radius:8px;margin:10px 0;background:#edf3fa}
+.employee{display:flex;gap:14px;align-items:center}
+.employee img{width:65px;height:65px;border-radius:50%;object-fit:cover;background:#eee}
+.map{display:inline-block;margin-top:10px;color:#145da0}
 </style>
 </head>
 <body>
+
 <header>
-<h2>Employee Attendance</h2>
-<p>Employee Management System | Admin Dashboard</p>
+  <h2>APJ Crane Solution Service</h2>
+  <p>Employee Attendance Management</p>
 </header>
+
 <main>
-<div class="cards">
-<div class="card"><small>Total Employees</small><h2 class="blue" id="total">0</h2></div>
-<div class="card"><small>Present Today</small><h2 class="green" id="present">0</h2></div>
-<div class="card"><small>Absent Today</small><h2 class="red" id="absent">0</h2></div>
-<div class="card"><small>On Leave</small><h2 class="orange" id="leave">0</h2></div>
-</div>
+  <div id="message">Please log in to continue.</div>
 
-<div class="tabs">
-<button class="active" onclick="showTab('employees',this)">Employees</button>
-<button onclick="showTab('attendance',this)">Attendance</button>
-<button onclick="showTab('reports',this)">Monthly Report</button>
-</div>
+  <section id="login" class="card">
+    <h3>Employee / Admin Login</h3>
+    <input id="email" type="email" placeholder="Enter your email address">
+    <input id="password" type="password" placeholder="Enter password">
+    <button id="loginBtn">Login</button>
+    <p class="small">Please contact your APJ administrator if you need an account.</p>
+  </section>
 
-<section id="employees" class="panel">
-<h3>Add New Employee</h3>
-<div class="formgrid">
-<input id="empid" placeholder="Employee ID (e.g. APJ001)">
-<input id="name" placeholder="Employee Name">
-<input id="phone" placeholder="Mobile Number">
-<input id="department" placeholder="Department">
-<input id="designation" placeholder="Designation">
-<input id="joining" type="date" title="Joining Date">
-</div>
-<button onclick="addEmployee()">+ Add Employee</button>
-<h3 style="margin-top:25px">Employee List</h3>
-<input id="search" placeholder="Search employee..." oninput="render()">
-<div class="tablewrap"><table>
-<thead><tr><th>ID</th><th>Name</th><th>Mobile</th><th>Department</th><th>Action</th></tr></thead>
-<tbody id="employeeRows"></tbody>
-</table></div>
-</section>
+  <section id="dashboard" class="hidden">
+    <div class="card">
+      <div class="employee">
+        <img id="profilePhoto" alt="Employee photo">
+        <div>
+          <h3 id="employeeName">Employee</h3>
+          <div id="employeeCode" class="small"></div>
+          <div id="role" class="small"></div>
+        </div>
+      </div>
+      <button class="secondary" id="logoutBtn">Logout</button>
+    </div>
 
-<section id="attendance" class="panel" hidden>
-<h3>Mark Daily Attendance</h3>
-<label>Select Date</label>
-<input type="date" id="attdate">
-<div class="tablewrap"><table>
-<thead><tr><th>Employee</th><th>Attendance Status</th></tr></thead>
-<tbody id="attendanceRows"></tbody>
-</table></div>
-<button onclick="saveAttendance()">Save Attendance</button>
-</section>
+    <div id="employeePanel" class="card hidden">
+      <h3>Mark Attendance</h3>
+      <p class="small">Allow location access when your phone asks for permission.</p>
+      <button id="checkInBtn">📍 Mark Attendance – GPS Check-in</button>
+      <div id="attendanceResult"></div>
+      <h3>My Attendance</h3>
+      <div id="myHistory">Loading...</div>
+    </div>
 
-<section id="reports" class="panel" hidden>
-<h3>Monthly Attendance Report</h3>
-<input type="month" id="reportmonth">
-<button onclick="report()">Generate Report</button>
-<div class="tablewrap"><table>
-<thead><tr><th>Employee</th><th>Present</th><th>Absent</th><th>Half Day</th><th>Leave</th></tr></thead>
-<tbody id="reportRows"></tbody>
-</table></div>
-<button onclick="exportCSV()">Download CSV Report</button>
-</section>
-<p class="note">Initial demonstration version. Data is stored in this browser only. Online database and secure Admin login will be added in the next stage.</p>
+    <div id="adminPanel" class="card hidden">
+      <h3>Administrator Dashboard</h3>
+      <p class="small">Create employee records. Create their login accounts first in Supabase Authentication → Users, then enter their User UID below.</p>
+
+      <h3>Register Employee</h3>
+      <input id="newCode" placeholder="Employee ID">
+      <input id="newName" placeholder="Employee full name">
+      <input id="newMobile" placeholder="Mobile number">
+      <input id="newDepartment" placeholder="Department">
+      <input id="newDesignation" placeholder="Designation">
+      <input id="newUid" placeholder="Employee Supabase User UID">
+      <label class="small">Employee photograph</label>
+      <input id="newPhoto" type="file" accept="image/*">
+      <button id="addEmployeeBtn">Save Employee</button>
+
+      <h3>Employee Directory</h3>
+      <div id="employeeList">Loading...</div>
+
+      <h3>Today's Attendance</h3>
+      <div id="adminHistory">Loading...</div>
+    </div>
+  </section>
 </main>
-<script>
-const today=new Date().toISOString().slice(0,10);
-document.getElementById('attdate').value=today;
-document.getElementById('reportmonth').value=today.slice(0,7);
-let employees=JSON.parse(localStorage.getItem('employees')||'[]');
-let records=JSON.parse(localStorage.getItem('attendance')||'{}');
 
-function persist(){
- localStorage.setItem('employees',JSON.stringify(employees));
- localStorage.setItem('attendance',JSON.stringify(records));
+<script>
+const SUPABASE_URL = "https://izunzbzgisbcopsjflgo.supabase.co/rest/v1/";
+const SUPABASE_KEY = "sb_publishable_dZXLW0LuTuw8-IMYd5xQtw_UZ4yv-7P";
+
+const db = window.supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_KEY
+);
+
+let currentUser = null;
+let currentEmployee = null;
+let isAdmin = false;
+
+const $ = id => document.getElementById(id);
+
+function message(text) {
+  $("message").textContent = text;
 }
-function showTab(id,btn){
- document.querySelectorAll('main section').forEach(s=>s.hidden=true);
- document.getElementById(id).hidden=false;
- document.querySelectorAll('.tabs button').forEach(b=>b.classList.remove('active'));
- btn.classList.add('active');
- if(id==='attendance') renderAttendance();
- if(id==='reports') report();
+
+function indiaDate() {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit"
+  }).format(new Date());
 }
-function addEmployee(){
- let id=empid.value.trim(),n=name.value.trim();
- if(!id||!n){alert('Enter Employee ID and Name');return}
- if(employees.some(e=>e.id.toLowerCase()===id.toLowerCase())){alert('Employee ID already exists');return}
- employees.push({id,name:n,phone:phone.value,department:department.value,designation:designation.value,joining:joining.value});
- persist();
- ['empid','name','phone','department','designation','joining'].forEach(x=>document.getElementById(x).value='');
- render();
- alert('Employee added successfully');
+
+function indiaTime(value) {
+  return new Intl.DateTimeFormat("en-IN", {
+    timeZone: "Asia/Kolkata",
+    dateStyle: "medium",
+    timeStyle: "medium"
+  }).format(new Date(value));
 }
-function removeEmployee(id){
- if(!confirm('Delete this employee?'))return;
- employees=employees.filter(e=>e.id!==id);
- persist();render();renderAttendance();
+
+async function login() {
+  const email = $("email").value.trim();
+  const password = $("password").value;
+
+  if (!email || !password) {
+    message("Please enter email and password.");
+    return;
+  }
+
+  $("loginBtn").disabled = true;
+  const {data, error} = await db.auth.signInWithPassword({
+    email, password
+  });
+  $("loginBtn").disabled = false;
+
+  if (error) {
+    message(error.message);
+    return;
+  }
+
+  currentUser = data.user;
+  await loadDashboard();
 }
-function render(){
- let q=search.value.toLowerCase();
- employeeRows.innerHTML=employees.filter(e=>(e.id+' '+e.name+' '+e.department).toLowerCase().includes(q)).map(e=>
- `<tr><td>${safe(e.id)}</td><td>${safe(e.name)}</td><td>${safe(e.phone)}</td><td>${safe(e.department)}</td><td><button class="danger" onclick="removeEmployee('${safe(e.id)}')">Delete</button></td></tr>`
- ).join('')||'<tr><td colspan="5">No employees added yet.</td></tr>';
- let day=records[today]||{};
- total.textContent=employees.length;
- present.textContent=employees.filter(e=>day[e.id]==='Present').length;
- absent.textContent=employees.filter(e=>day[e.id]==='Absent').length;
- leave.textContent=employees.filter(e=>day[e.id]==='Leave').length;
+
+async function loadDashboard() {
+  $("login").classList.add("hidden");
+  $("dashboard").classList.remove("hidden");
+  message("Checking your APJ account...");
+
+  const {data: admin, error: adminError} =
+    await db.rpc("is_apj_admin");
+
+  if (adminError) {
+    message("Could not check administrator access: " + adminError.message);
+    return;
+  }
+
+  isAdmin = admin === true;
+
+  if (isAdmin) {
+    $("role").textContent = "Administrator";
+    $("employeeName").textContent = "APJ Administrator";
+    $("adminPanel").classList.remove("hidden");
+    $("employeePanel").classList.add("hidden");
+    await loadAdminData();
+    message("Administrator login successful.");
+    return;
+  }
+
+  const {data: employee, error} = await db
+    .from("employees")
+    .select("*")
+    .eq("auth_user_id", currentUser.id)
+    .maybeSingle();
+
+  if (error || !employee) {
+    message("Your employee profile is not linked yet. Please contact the APJ administrator.");
+    return;
+  }
+
+  currentEmployee = employee;
+  $("employeeName").textContent = employee.full_name;
+  $("employeeCode").textContent = employee.employee_code;
+  $("role").textContent = employee.designation || "Employee";
+  $("employeePanel").classList.remove("hidden");
+
+  if (employee.photo_path) {
+    const {data: photo} = await db.storage
+      .from("employee-photos")
+      .createSignedUrl(employee.photo_path, 3600);
+    if (photo) $("profilePhoto").src = photo.signedUrl;
+  }
+
+  await loadMyHistory();
+  message("Welcome to APJ attendance.");
 }
-function renderAttendance(){
- let date=attdate.value||today,day=records[date]||{};
- attendanceRows.innerHTML=employees.map(e=>`<tr><td>${safe(e.name)} (${safe(e.id)})</td><td>
- <select data-id="${safe(e.id)}">
- ${['Not Marked','Present','Absent','Half Day','Leave','Weekly Off'].map(s=>`<option ${((day[e.id]||'Not Marked')===s)?'selected':''}>${s}</option>`).join('')}
- </select></td></tr>`).join('')||'<tr><td colspan="2">Add employees first.</td></tr>';
+
+async function checkIn() {
+  if (!currentEmployee) return;
+
+  if (!navigator.geolocation) {
+    message("GPS is not supported by this browser.");
+    return;
+  }
+
+  $("checkInBtn").disabled = true;
+  message("Getting your GPS location. Please wait...");
+
+  navigator.geolocation.getCurrentPosition(async position => {
+    const {latitude, longitude, accuracy} = position.coords;
+
+    const {data, error} = await db.from("attendance").insert({
+      employee_id: currentEmployee.id,
+      attendance_date: indiaDate(),
+      latitude,
+      longitude,
+      accuracy_meters: accuracy,
+      location_text: "GPS location captured"
+    }).select().single();
+
+    $("checkInBtn").disabled = false;
+
+    if (error) {
+      message(error.code === "23505"
+        ? "Attendance is already marked for today."
+        : "Attendance error: " + error.message);
+      return;
+    }
+
+    const maps = `https://www.google.com/maps?q=${latitude},${longitude}`;
+    $("attendanceResult").innerHTML =
+      `<p><strong>Attendance marked successfully!</strong></p>
+       <p>Date: ${data.attendance_date}</p>
+       <p>Server check-in time: ${indiaTime(data.check_in)}</p>
+       <p>GPS accuracy: ${Math.round(accuracy)} metres</p>
+       <a class="map" href="${maps}" target="_blank" rel="noopener">View location on Google Maps</a>`;
+
+    message("Your attendance has been saved.");
+    await loadMyHistory();
+
+  }, error => {
+    $("checkInBtn").disabled = false;
+    message("Location could not be captured: " + error.message +
+      ". Please enable phone location and browser permission.");
+  }, {
+    enableHighAccuracy: true,
+    timeout: 20000,
+    maximumAge: 0
+  });
 }
-function saveAttendance(){
- let date=attdate.value;
- if(!date){alert('Select a date');return}
- records[date]={};
- document.querySelectorAll('#attendanceRows select').forEach(s=>{
- if(s.value!=='Not Marked')records[date][s.dataset.id]=s.value;
- });
- persist();render();alert('Attendance saved');
+
+async function loadMyHistory() {
+  const {data, error} = await db.from("attendance")
+    .select("*")
+    .eq("employee_id", currentEmployee.id)
+    .order("attendance_date", {ascending:false})
+    .limit(30);
+
+  if (error) {
+    $("myHistory").textContent = error.message;
+    return;
+  }
+
+  $("myHistory").innerHTML = data.map(row => `
+    <div class="card">
+      <strong>${row.attendance_date}</strong>
+      <p class="small">${indiaTime(row.check_in)}</p>
+      ${row.latitude != null
+        ? `<a class="map" target="_blank" rel="noopener"
+          href="https://www.google.com/maps?q=${row.latitude},${row.longitude}">
+          View recorded location</a>` : ""}
+    </div>
+  `).join("") || "No attendance records yet.";
 }
-function report(){
- let month=reportmonth.value;
- if(!month)return;
- reportRows.innerHTML=employees.map(e=>{
- let c={Present:0,Absent:0,'Half Day':0,Leave:0};
- Object.entries(records).forEach(([d,r])=>{if(d.startsWith(month)&&c[r[e.id]]!==undefined)c[r[e.id]]++});
- return `<tr><td>${safe(e.name)}</td><td>${c.Present}</td><td>${c.Absent}</td><td>${c['Half Day']}</td><td>${c.Leave}</td></tr>`;
- }).join('')||'<tr><td colspan="5">No employees found.</td></tr>';
+
+async function addEmployee() {
+  const code = $("newCode").value.trim();
+  const name = $("newName").value.trim();
+  const uid = $("newUid").value.trim();
+  const file = $("newPhoto").files[0];
+
+  if (!code || !name || !uid) {
+    message("Employee ID, name and User UID are required.");
+    return;
+  }
+
+  if (file && file.size > 5 * 1024 * 1024) {
+    message("Please choose a photo smaller than 5 MB.");
+    return;
+  }
+
+  $("addEmployeeBtn").disabled = true;
+
+  const {data: employee, error} = await db.from("employees")
+    .insert({
+      employee_code: code,
+      full_name: name,
+      mobile: $("newMobile").value.trim(),
+      department: $("newDepartment").value.trim(),
+      designation: $("newDesignation").value.trim(),
+      auth_user_id: uid
+    }).select().single();
+
+  if (error) {
+    $("addEmployeeBtn").disabled = false;
+    message("Could not save employee: " + error.message);
+    return;
+  }
+
+  if (file) {
+    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+    const path = `${employee.id}/${Date.now()}-${safeName}`;
+
+    const {error: uploadError} = await db.storage
+      .from("employee-photos")
+      .upload(path, file, {contentType:file.type});
+
+    if (uploadError) {
+      message("Employee saved, but photo upload failed: " + uploadError.message);
+    } else {
+      const {error: updateError} = await db.from("employees")
+        .update({photo_path:path})
+        .eq("id", employee.id);
+
+      if (updateError) {
+        message("Employee saved, but photo link could not be saved.");
+      }
+    }
+  }
+
+  $("addEmployeeBtn").disabled = false;
+  message("Employee record saved.");
+  ["newCode","newName","newMobile","newDepartment",
+   "newDesignation","newUid"].forEach(id => $(id).value = "");
+  $("newPhoto").value = "";
+  await loadAdminData();
 }
-function exportCSV(){
- let month=reportmonth.value;
- let rows=[['Employee ID','Employee Name','Present','Absent','Half Day','Leave']];
- employees.forEach(e=>{
- let c={Present:0,Absent:0,'Half Day':0,Leave:0};
- Object.entries(records).forEach(([d,r])=>{if(d.startsWith(month)&&c[r[e.id]]!==undefined)c[r[e.id]]++});
- rows.push([e.id,e.name,c.Present,c.Absent,c['Half Day'],c.Leave]);
- });
- let csv=rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\n');
- let a=document.createElement('a');
- a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
- a.download='attendance-'+month+'.csv';a.click();
- URL.revokeObjectURL(a.href);
+
+async function loadAdminData() {
+  const {data: employees, error} = await db.from("employees")
+    .select("*").order("full_name");
+
+  if (error) {
+    message(error.message);
+    return;
+  }
+
+  $("employeeList").innerHTML = employees.map(e =>
+    `<div class="card">
+      <strong>${escapeHtml(e.full_name)}</strong>
+      <p class="small">${escapeHtml(e.employee_code)} · ${escapeHtml(e.designation || "")}</p>
+    </div>`
+  ).join("") || "No employees registered.";
+
+  const {data: attendance, error: attendanceError} = await db
+    .from("attendance")
+    .select("*, employees(full_name, employee_code)")
+    .eq("attendance_date", indiaDate())
+    .order("check_in", {ascending:false});
+
+  if (attendanceError) {
+    $("adminHistory").textContent = attendanceError.message;
+    return;
+  }
+
+  $("adminHistory").innerHTML = attendance.map(a =>
+    `<div class="card">
+      <strong>${escapeHtml(a.employees?.full_name || "Employee")}</strong>
+      <p class="small">${escapeHtml(a.employees?.employee_code || "")}</p>
+      ${indiaTime(a.check_in)}
+      ${a.latitude != null
+        ? `<p><a class="map" target="_blank" rel="noopener"
+          href="https://www.google.com/maps?q=${a.latitude},${a.longitude}">
+          View GPS location</a></p>` : ""}
+    </div>`
+  ).join("") || "No attendance marked today.";
 }
-function safe(v){return String(v||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-attdate.addEventListener('change',renderAttendance);
-reportmonth.addEventListener('change',report);
-render();
+
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, c => ({
+    "&":"&amp;", "<":"&lt;", ">":"&gt;",
+    '"':"&quot;", "'":"&#39;"
+  })[c]);
+}
+
+async function logout() {
+  await db.auth.signOut();
+  currentUser = null;
+  currentEmployee = null;
+  $("dashboard").classList.add("hidden");
+  $("login").classList.remove("hidden");
+  message("You have logged out.");
+}
+
+$("loginBtn").addEventListener("click", login);
+$("logoutBtn").addEventListener("click", logout);
+$("checkInBtn").addEventListener("click", checkIn);
+$("addEmployeeBtn").addEventListener("click", addEmployee);
+
+(async function start() {
+  if (SUPABASE_URL.includes("PASTE_") ||
+      SUPABASE_KEY.includes("PASTE_")) {
+    message("Please configure your Supabase Project URL and Publishable key.");
+    return;
+  }
+
+  const {data} = await db.auth.getSession();
+  if (data.session) {
+    currentUser = data.session.user;
+    await loadDashboard();
+  }
+})();
 </script>
 </body>
 </html>
-
