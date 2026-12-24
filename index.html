@@ -197,6 +197,39 @@ th, td {
     min-width: 550px;
   }
 }
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 18px;
+  margin: 20px 0;
+}
+
+.stat-card {
+  background: white;
+  padding: 20px;
+  border-radius: 12px;
+  border-left: 5px solid #1476c8;
+  box-shadow: 0 3px 12px rgba(0,0,0,0.07);
+}
+
+.stat-card h3 {
+  font-size: 14px;
+  color: #64748b;
+  margin: 0 0 12px;
+}
+
+.stat-card p {
+  font-size: 30px;
+  font-weight: 700;
+  color: #123d70;
+  margin: 0;
+}
+
+@media (max-width: 700px) {
+  .stats-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
 </style>
 </head>
 <body>
@@ -250,6 +283,27 @@ th, td {
       <h3>Administrator Dashboard</h3>
       <p class="small">Create employee records. Create their login accounts first in Supabase Authentication → Users, then enter their User UID below.</p>
 
+      <div class="stats-grid">
+  <div class="stat-card">
+    <h3>Total Employees</h3>
+    <p id="totalEmployees">0</p>
+  </div>
+
+  <div class="stat-card">
+    <h3>Present Today</h3>
+    <p id="presentToday">0</p>
+  </div>
+
+  <div class="stat-card">
+    <h3>Absent Today</h3>
+    <p id="absentToday">0</p>
+  </div>
+
+  <div class="stat-card">
+    <h3>Late Today</h3>
+    <p id="lateToday">0</p>
+  </div>
+</div>
       <h3>Register Employee</h3>
       <input id="newCode" placeholder="Employee ID">
       <input id="newName" placeholder="Employee full name">
@@ -524,6 +578,7 @@ async function addEmployee() {
   await loadAdminData();
 }
 
+
 async function loadAdminData() {
   const {data: employees, error} = await db.from("employees")
     .select("*").order("full_name");
@@ -551,6 +606,27 @@ async function loadAdminData() {
     return;
   }
 
+  const total = employees.length;
+  const presentIds = new Set(attendance.map(a => a.employee_id));
+  const present = presentIds.size;
+  const absent = Math.max(0, total - present);
+
+  const late = attendance.filter(a => {
+    const time = new Date(a.check_in).toLocaleTimeString("en-GB", {
+      timeZone: "Asia/Kolkata",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false
+    });
+    const [hours, minutes] = time.split(":").map(Number);
+    return hours * 60 + minutes > 600;
+  }).length;
+
+  $("totalEmployees").textContent = total;
+  $("presentToday").textContent = present;
+  $("absentToday").textContent = absent;
+  $("lateToday").textContent = late;
+
   $("adminHistory").innerHTML = attendance.map(a =>
     `<div class="card">
       <strong>${escapeHtml(a.employees?.full_name || "Employee")}</strong>
@@ -563,41 +639,3 @@ async function loadAdminData() {
     </div>`
   ).join("") || "No attendance marked today.";
 }
-
-function escapeHtml(value) {
-  return String(value).replace(/[&<>"']/g, c => ({
-    "&":"&amp;", "<":"&lt;", ">":"&gt;",
-    '"':"&quot;", "'":"&#39;"
-  })[c]);
-}
-
-async function logout() {
-  await db.auth.signOut();
-  currentUser = null;
-  currentEmployee = null;
-  $("dashboard").classList.add("hidden");
-  $("login").classList.remove("hidden");
-  message("You have logged out.");
-}
-
-$("loginBtn").addEventListener("click", login);
-$("logoutBtn").addEventListener("click", logout);
-$("checkInBtn").addEventListener("click", checkIn);
-$("addEmployeeBtn").addEventListener("click", addEmployee);
-
-(async function start() {
-  if (SUPABASE_URL.includes("PASTE_") ||
-      SUPABASE_KEY.includes("PASTE_")) {
-    message("Please configure your Supabase Project URL and Publishable key.");
-    return;
-  }
-
-  const {data} = await db.auth.getSession();
-  if (data.session) {
-    currentUser = data.session.user;
-    await loadDashboard();
-  }
-})();
-</script>
-</body>
-</html>
