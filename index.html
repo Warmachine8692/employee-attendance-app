@@ -639,3 +639,45 @@ async function loadAdminData() {
     </div>`
   ).join("") || "No attendance marked today.";
 }
+  
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, c => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  })[c]);
+}
+
+async function logout() {
+  await db.auth.signOut();
+  currentUser = null;
+  currentEmployee = null;
+  $("dashboard").classList.add("hidden");
+  $("login").classList.remove("hidden");
+  message("You have logged out.");
+}
+
+$("loginBtn").addEventListener("click", login);
+$("logoutBtn").addEventListener("click", logout);
+$("checkInBtn").addEventListener("click", checkIn);
+$("addEmployeeBtn").addEventListener("click", addEmployee);
+
+(async function start() {
+  if (SUPABASE_URL.includes("PASTE_") ||
+      SUPABASE_KEY.includes("PASTE_")) {
+    message("Please configure your Supabase Project URL and Publishable key.");
+    return;
+  }
+
+  const { data } = await db.auth.getSession();
+
+  if (data.session) {
+    currentUser = data.session.user;
+    await loadDashboard();
+  }
+})();
+</script>
+</body>
+</html>
